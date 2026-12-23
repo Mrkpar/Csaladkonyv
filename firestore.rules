@@ -4,24 +4,36 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
+
     function ownsBook(bookId) {
       return signedIn()
         && get(/databases/$(database)/documents/books/$(bookId)).data.ownerUid == request.auth.uid;
     }
 
+    // Every author may create and read only their own profile.
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
-      allow create, update, delete: if false;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.bookId == request.auth.uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60;
+      allow update, delete: if false;
     }
 
+    // A newly authenticated user may create exactly one book, whose ID and
+    // owner UID are their Firebase Auth UID. No user can claim another book.
     match /books/{bookId} {
       allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
-      // Book identity and ownership are provisioned by the administrator, not the browser.
-      allow create, delete: if false;
+      allow create: if signedIn()
+        && bookId == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if false;
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid;
-      
+
       match /answers/{answerId} {
         allow read, write: if ownsBook(bookId);
       }
