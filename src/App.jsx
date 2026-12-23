@@ -491,6 +491,12 @@ export default function App() {
         }
         if (!bookSnap?.exists()) throw new Error("A személyes könyv nem található.");
         const bookData={id:bookSnap.id,...bookSnap.data()};
+        // Repair the title if an earlier version stored UTF-8 text with a
+        // Windows-1252 decoding error. New books are created with the correct text.
+        if (bookData.title === "Az Ã©n tÃ¶rtÃ©netem") {
+          bookData.title = "Az én történetem";
+          await setDoc(doc(db,"books",profileData.bookId),{title:bookData.title},{merge:true});
+        }
         if (bookData.ownerUid!==current.uid) throw new Error("Ehhez a könyvhöz nincs hozzáférésed.");
         setProfile(profileData);setBook(bookData);setScreen("app");
       } catch(err) { setBootError(err.message);setScreen("error"); }
