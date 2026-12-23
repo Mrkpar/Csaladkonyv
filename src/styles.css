@@ -28,3 +28,12 @@
   .print-chapter-title{page-break-before:always;min-height:180mm;display:flex;flex-direction:column;justify-content:center;text-align:center}.print-chapter-title small{font:9pt Arial;letter-spacing:3px;color:#a88e60}.print-chapter-title h1{font:32pt Georgia}.print-chapter-title p{font:italic 13pt/1.7 Georgia;color:#777;max-width:130mm;margin:0 auto}
   .print-question{page-break-inside:avoid;margin:0 0 17mm}.print-question h2{font:20pt Georgia;color:#263b32;margin-bottom:5mm}.print-prompt{font:italic 11pt/1.6 Georgia;color:#777;margin-bottom:8mm}.print-answer{font:11pt/1.8 Georgia;white-space:pre-wrap}.print-photo{max-width:100%;max-height:90mm;object-fit:contain;margin:8mm 0}.print-empty{font:11pt Georgia;color:#777}.print-end{margin-top:20mm;padding-top:5mm;border-top:1px solid #ddd;text-align:center;font:9pt Georgia;color:#888}
 }
+/* Personal questions added by the book owner */
+.custom-question-form{display:grid;gap:12px;margin:22px auto 8px;max-width:760px;padding:20px 22px;background:#f7f5ef;border:1px solid #e6e0d3;border-radius:12px}
+.custom-question-form>div{display:grid;gap:5px}
+.custom-question-form strong{font-family:Georgia,serif;font-size:17px;color:#263b32}
+.custom-question-form small{font-size:12px;line-height:1.6;color:#777}
+.custom-question-form input{width:100%;padding:12px 13px;border:1px solid #d9d3c7;border-radius:7px;background:#fff;color:#30332d;font:inherit}
+.custom-question-form input:focus{outline:2px solid #a88e60;outline-offset:1px}
+.custom-question-form .button{justify-self:start}
+@media(max-width:600px){.custom-question-form{padding:16px;margin:18px 0}.custom-question-form .button{width:100%;justify-content:center}}
