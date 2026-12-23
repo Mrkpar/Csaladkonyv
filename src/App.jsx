@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { onAuthStateChanged } from "firebase/auth";
-import { auth, db, storage, isFirebaseConfigured, signInWithUsername, signOut } from "./firebase";
+import { auth, db, storage, isFirebaseConfigured, signInWithUsername, createBookAccount, signOut } from "./firebase";
 import { chapters, totalQuestions } from "./data/chapters";
 
 const brandName = "Az én történetem";
@@ -19,7 +19,7 @@ function Ornament({ children }) {
   return <div className="ornament"><span />{children}<span /></div>;
 }
 
-function Landing({ onLogin }) {
+function Landing({ onLogin, onRegister }) {
   return (
     <main className="landing">
       <header className="site-header">
@@ -36,9 +36,10 @@ function Landing({ onLogin }) {
             elmesélünk, és vannak, amelyek valahogy mindig bennünk maradnak.
             Ez a könyv azért született, hogy legyen helyük mindezeknek.
           </p>
-          <button className="button button-primary hero-button" onClick={onLogin}>
-            Belépés a saját könyvembe <ArrowRight size={17}/>
-          </button>
+          <div className="hero-choices">
+            <button className="button button-primary hero-button" onClick={onRegister}>Saját könyv létrehozása <ArrowRight size={17}/></button>
+            <button className="button button-outline hero-login" onClick={onLogin}>Már van könyvem – belépés</button>
+          </div>
           <div className="hero-note"><ShieldCheck size={15}/> A személyes könyvek csak a tulajdonosuk számára érhetők el.</div>
         </div>
         <div className="hero-art" aria-label="Az én történetem című könyv">
@@ -99,7 +100,7 @@ function Landing({ onLogin }) {
         <Ornament>KEZDŐDJÖN A TÖRTÉNETED</Ornament>
         <h2>Minden történet<br/><em>megérdemli, hogy elmeséljék.</em></h2>
         <p>Nyisd meg a saját könyvedet, és folytasd ott, ahol legutóbb abbahagytad.</p>
-        <button className="button button-primary" onClick={onLogin}>Belépés a saját könyvembe <ArrowRight size={17}/></button>
+        <div className="closing-actions"><button className="button button-primary" onClick={onRegister}>Saját könyv létrehozása <ArrowRight size={17}/></button><button className="button button-outline" onClick={onLogin}>Belépés</button></div>
       </section>
       <footer className="site-footer"><span>✳</span> Családkönyv <span className="footer-small">Egy élet története, megőrizve.</span></footer>
     </main>
@@ -140,6 +141,59 @@ function Login({ onBack, onSuccess }) {
         </form>
         <div className="login-privacy"><ShieldCheck size={15}/> A könyved tartalmát csak te láthatod.</div>
         <p className="login-help">Ha nem tudsz belépni, kérj segítséget attól, aki a könyvedet létrehozta.</p>
+      </div>
+    </main>
+  );
+
+}
+
+function Register({ onBack, onCreated }) {
+  const [displayName,setDisplayName] = useState("");
+  const [username,setUsername] = useState("");
+  const [password,setPassword] = useState("");
+  const [confirmPassword,setConfirmPassword] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    if (password.length < 6) { setError("A jelszó legalább 6 karakter legyen."); return; }
+    if (password !== confirmPassword) { setError("A két jelszó nem egyezik."); return; }
+    setBusy(true);
+    try {
+      await createBookAccount({displayName,username,password});
+      onCreated();
+    } catch (err) {
+      const code=err?.code||"";
+      setError(code.includes("email-already-in-use")
+        ? "Ez a felhasználónév már foglalt. Válassz egy másikat."
+        : err.message || "Nem sikerült létrehozni a könyvet. Próbáld újra.");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <main className="login-page">
+      <button className="back-link" onClick={onBack}><ArrowLeft size={16}/> Vissza a főoldalra</button>
+      <div className="login-card">
+        <div className="login-emblem"><BookOpen size={28}/></div>
+        <div className="eyebrow">AZ ELSŐ OLDALAD</div>
+        <h1>Hozd létre a könyvedet!</h1>
+        <p>Válassz nevet és belépési adatokat. A személyes könyved azonnal elkészül.</p>
+        <form onSubmit={submit}>
+          <label htmlFor="displayName">A neved</label>
+          <input id="displayName" autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Például: Kovács Anna" minLength={2} maxLength={60} required/>
+          <label htmlFor="newUsername">Felhasználónév</label>
+          <input id="newUsername" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="3–32 karakter, ékezet nélkül" minLength={3} maxLength={32} pattern="[a-zA-Z0-9._-]{3,32}" required/>
+          <label htmlFor="newPassword">Jelszó</label>
+          <input id="newPassword" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Legalább 6 karakter" minLength={6} required/>
+          <label htmlFor="confirmPassword">Jelszó újra</label>
+          <input id="confirmPassword" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Írd be újra a jelszót" minLength={6} required/>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <button className="button button-primary full-button" disabled={busy}>{busy ? "Könyv létrehozása..." : "Könyv létrehozása"} <ArrowRight size={17}/></button>
+        </form>
+        <div className="login-privacy"><ShieldCheck size={15}/> A könyved privát, csak a saját belépési adataiddal érhető el.</div>
+        <p className="login-help">A felhasználónevedet és jelszavadat őrizd meg. Jelszó-visszaállításhoz jelenleg nincs e-mailes lehetőség.</p>
       </div>
     </main>
   );
@@ -417,8 +471,15 @@ export default function App() {
       if (!current) { setProfile(null);setBook(null);setScreen("landing");return; }
       setLoading(true);setBootError("");
       try {
-        const profileSnap=await getDoc(doc(db,"users",current.uid));
-        if (!profileSnap.exists()) throw new Error("Ehhez a fiókhoz még nincs könyv hozzárendelve. Kérj segítséget a könyv létrehozójától.");
+        let profileSnap;
+        // Account creation writes the profile immediately after Firebase Auth creates the user.
+        // Retry briefly so the auth-state listener does not race those two writes.
+        for (let attempt=0; attempt<8; attempt++) {
+          profileSnap=await getDoc(doc(db,"users",current.uid));
+          if (profileSnap.exists()) break;
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+        if (!profileSnap?.exists()) throw new Error("Ehhez a fiókhoz még nincs könyv hozzárendelve.");
         const profileData=profileSnap.data();
         const bookSnap=await getDoc(doc(db,"books",profileData.bookId));
         if (!bookSnap.exists()) throw new Error("A személyes könyv nem található.");
@@ -431,10 +492,11 @@ export default function App() {
   },[]);
 
   const logout=async()=>{if(auth) await signOut(auth);setScreen("landing");};
-  if (!isFirebaseConfigured) return <><Landing onLogin={()=>setScreen("login")}/><div className="setup-notice"><strong>Fejlesztői beállítás szükséges:</strong> másold a .env.example fájlt .env néven, és add meg a Firebase projekt adatait. A beállítási útmutató a GitHub README-ben található.</div></>;
+  if (!isFirebaseConfigured) return <><Landing onLogin={()=>setScreen("login")} onRegister={()=>setScreen("register")}/><div className="setup-notice"><strong>Fejlesztői beállítás szükséges:</strong> másold a .env.example fájlt .env néven, és add meg a Firebase projekt adatait. A beállítási útmutató a GitHub README-ben található.</div></>;
   if (loading) return <div className="loading-screen"><BookOpen/><p>A könyv megnyitása…</p></div>;
   if (screen==="error") return <div className="loading-screen"><ShieldCheck/><h2>Nem sikerült megnyitni a könyvet</h2><p>{bootError}</p><button className="button button-outline" onClick={logout}>Vissza a főoldalra</button></div>;
   if (screen==="login") return <Login onBack={()=>setScreen("landing")} onSuccess={()=>{}}/>;
+  if (screen==="register") return <Register onBack={()=>setScreen("landing")} onCreated={()=>{}}/>;
   if (screen==="app" && user && profile && book) return <BookApp key={book.id} user={user} profile={profile} book={book} onLogout={logout}/>;
-  return <Landing onLogin={()=>setScreen("login")}/>;
+  return <Landing onLogin={()=>setScreen("login")} onRegister={()=>setScreen("register")}/>;
 }
