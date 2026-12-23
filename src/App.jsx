@@ -483,8 +483,13 @@ export default function App() {
         }
         if (!profileSnap?.exists()) throw new Error("Ehhez a fiókhoz még nincs könyv hozzárendelve.");
         const profileData=profileSnap.data();
-        const bookSnap=await getDoc(doc(db,"books",profileData.bookId));
-        if (!bookSnap.exists()) throw new Error("A személyes könyv nem található.");
+        let bookSnap;
+        for (let attempt=0; attempt<8; attempt++) {
+          bookSnap=await getDoc(doc(db,"books",profileData.bookId));
+          if (bookSnap.exists()) break;
+          await new Promise(resolve=>setTimeout(resolve,250));
+        }
+        if (!bookSnap?.exists()) throw new Error("A személyes könyv nem található.");
         const bookData={id:bookSnap.id,...bookSnap.data()};
         if (bookData.ownerUid!==current.uid) throw new Error("Ehhez a könyvhöz nincs hozzáférésed.");
         setProfile(profileData);setBook(bookData);setScreen("app");
