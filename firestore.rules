@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function ownsBook(bookId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/books/$(bookId)).data.ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update, delete: if false;
+    }
+
+    match /books/{bookId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // Book identity and ownership are provisioned by the administrator, not the browser.
+      allow create, delete: if false;
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      
+      match /answers/{answerId} {
+        allow read, write: if ownsBook(bookId);
+      }
+      match /family/{memberId} {
+        allow read, write: if ownsBook(bookId);
+      }
+    }
+  }
+}
