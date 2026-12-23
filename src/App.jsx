@@ -417,7 +417,7 @@ function BookApp({ user, profile, book, onLogout }) {
           {activeTab==="book" && <section className="reader">
             <div className="reader-top">
               <div><div className="eyebrow">{chapter.number}. FEJEZET</div><h1>{chapter.title}</h1><p>{chapter.intro}</p></div>
-              <div className="reader-actions"><button className={`mode-toggle ${mode==="write"?"selected":""}`} onClick={()=>setMode(mode==="write"?"read":"write")}>{mode==="write"?"Írás mód":"Olvasás mód"}</button><button className="icon-button" title="Fejezet PDF" onClick={()=>print("chapter",chapter)}><Download size={17}/></button></div>
+              <div className="reader-actions"><button className={`mode-toggle ${mode==="write"?"selected":""}`} onClick={()=>setMode(mode==="write"?"read":"write")}>{mode==="write"?"Olvasás mód":"Írás mód"}</button><button className="icon-button" title="Fejezet PDF" onClick={()=>print("chapter",chapter)}><Download size={17}/></button></div>
             </div>
             <div className="reader-body">
               <div className="reader-page">
