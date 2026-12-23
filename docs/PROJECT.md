@@ -37,49 +37,57 @@ A build ellenőrzése: `npm run build`.
 A Firebase Console-ban hozz létre egy projektet, majd:
 
 - Add hozzá a webalkalmazást.
-- Engedélyezd az Email/Password szolgáltatót az Authentication alatt.
+- Engedélyezd az **Email/Password** szolgáltatót az Authentication alatt.
 - Hozz létre Cloud Firestore adatbázist.
 - Engedélyezd a Firebase Storage szolgáltatást.
 - Másold a webalkalmazás konfigurációját a helyi `.env` fájlba.
 
-A szülők a weboldalon felhasználónevet látnak. A háttérben minden felhasználónév egy Firebase Auth e-mail aliasra képződik:
+A weboldalon bárki regisztrálhat. Nem kell előre felvenni a felhasználókat a Firebase Console-ban, és nincs beégetett négyfős korlát.
+
+A felhasználó a weboldalon nevet, egyedi felhasználónevet és jelszót ad meg. A háttérben a felhasználónév egy Firebase Authentication alias e-mail-címre képződik:
 
 `felhasznalonev@csaladkonyv.app`
 
-A Firebase Authentication felületén ezeket az alias e-mail címeket és az általad átadott jelszavakat kell létrehozni. A `.app` itt belső bejelentkezési azonosító, nem valódi postafiók.
+Ez belső azonosító, nem valódi postafiók. A regisztráció automatikusan létrehozza:
+- a Firebase Authentication fiókot;
+- a `users/{uid}` profildokumentumot;
+- a `books/{uid}` személyes könyvdokumentumot.
 
-## 3. Könyvek és felhasználók összekapcsolása
+A könyv és a profil azonosítója a Firebase Auth UID. A kliens nem tud más felhasználó nevében profilt vagy könyvet létrehozni.
 
-Minden szülőhöz külön Firebase Authentication felhasználó és külön könyv tartozik.
+**Fontos:** mivel nincs valódi e-mail-cím, nincs automatikus e-mailes jelszó-visszaállítás. A felhasználók őrizzék meg a felhasználónevüket és jelszavukat. Később hozzáadható biztonságos jelszó-visszaállítás vagy opcionális e-mail-cím.
 
-A Firestore-ban hozd létre az alábbi dokumentumokat:
+## 3. Regisztráció és adatmodell
 
-### `users/{AUTH_UID}`
+A nyilvános kezdőoldalon két út van:
+- **Saját könyv létrehozása:** bárki regisztrálhat, és automatikusan megkapja a saját könyvét.
+- **Belépés:** a már regisztrált szerző a felhasználónevével és jelszavával nyitja meg a saját könyvét.
 
-Példa:
+A kliens által létrehozott dokumentumok:
+
+### `users/{uid}`
 ```json
 {
   "displayName": "Minta Szerző",
-  "bookId": "minta-konyv",
-  "role": "author"
+  "username": "minta.szerzo",
+  "bookId": "AUTH_UID",
+  "role": "author",
+  "createdAt": "ISO_DATE"
 }
 ```
 
-### `books/{BOOK_ID}`
-
-Példa:
+### `books/{uid}`
 ```json
 {
   "ownerUid": "AUTH_UID",
   "title": "Az én történetem",
   "subtitle": "Emlékek. Élmények. Gondolatok.",
-  "authorName": "Minta Szerző"
+  "authorName": "Minta Szerző",
+  "createdAt": "ISO_DATE"
 }
 ```
 
-Az `AUTH_UID` értéke az adott Firebase Authentication felhasználó UID-ja. A `bookId` és a könyvdokumentum azonosítója egyezzen.
-
-A fenti profil- és könyvdokumentumokat csak megbízható adminisztrátori környezetből hozd létre (például Firebase Console vagy Admin SDK). A kliensoldali biztonsági szabályok szándékosan tiltják a felhasználói profilok létrehozását és módosítását.
+A `AUTH_UID` értéket a Firebase Authentication adja. A regisztrációs folyamat automatikusan használja ezt az azonosítót, ezért nincs szükség kézi könyvprovisionálásra.
 
 ## 4. Biztonsági szabályok telepítése
 
