@@ -107,7 +107,7 @@ function Landing({ onLogin, onRegister }) {
   );
 }
 
-function Login({ onBack, onSuccess }) {
+function Login({ onBack, onSuccess, onRegister }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,6 +141,7 @@ function Login({ onBack, onSuccess }) {
         </form>
         <div className="login-privacy"><ShieldCheck size={15}/> A könyved tartalmát csak te láthatod.</div>
         <p className="login-help">Ha nem tudsz belépni, kérj segítséget attól, aki a könyvedet létrehozta.</p>
+        <p className="login-switch">Még nincs könyved? <button type="button" onClick={onRegister}>Hozz létre egyet itt.</button></p>
       </div>
     </main>
   );
@@ -194,6 +195,7 @@ function Register({ onBack, onCreated }) {
         </form>
         <div className="login-privacy"><ShieldCheck size={15}/> A könyved privát, csak a saját belépési adataiddal érhető el.</div>
         <p className="login-help">A felhasználónevedet és jelszavadat őrizd meg. Jelszó-visszaállításhoz jelenleg nincs e-mailes lehetőség.</p>
+        <p className="login-switch">Már van könyved? <button type="button" onClick={onBack}>Lépj be itt.</button></p>
       </div>
     </main>
   );
@@ -495,7 +497,7 @@ export default function App() {
   if (!isFirebaseConfigured) return <><Landing onLogin={()=>setScreen("login")} onRegister={()=>setScreen("register")}/><div className="setup-notice"><strong>Fejlesztői beállítás szükséges:</strong> másold a .env.example fájlt .env néven, és add meg a Firebase projekt adatait. A beállítási útmutató a GitHub README-ben található.</div></>;
   if (loading) return <div className="loading-screen"><BookOpen/><p>A könyv megnyitása…</p></div>;
   if (screen==="error") return <div className="loading-screen"><ShieldCheck/><h2>Nem sikerült megnyitni a könyvet</h2><p>{bootError}</p><button className="button button-outline" onClick={logout}>Vissza a főoldalra</button></div>;
-  if (screen==="login") return <Login onBack={()=>setScreen("landing")} onSuccess={()=>{}}/>;
+  if (screen==="login") return <Login onBack={()=>setScreen("landing")} onRegister={()=>setScreen("register")} onSuccess={()=>{}}/>;
   if (screen==="register") return <Register onBack={()=>setScreen("landing")} onCreated={()=>{}}/>;
   if (screen==="app" && user && profile && book) return <BookApp key={book.id} user={user} profile={profile} book={book} onLogout={logout}/>;
   return <Landing onLogin={()=>setScreen("login")} onRegister={()=>setScreen("register")}/>;
