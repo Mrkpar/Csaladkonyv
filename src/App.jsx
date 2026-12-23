@@ -227,7 +227,7 @@ function BookApp({ user, profile, book, onLogout }) {
         setPending(current => {
           const remaining = { ...current };
           Object.entries(snapshot).forEach(([id,data]) => {
-            if (remaining[id]?.text === data.text) delete remaining[id];
+            if (JSON.stringify(remaining[id]) === JSON.stringify(data)) delete remaining[id];
           });
           return remaining;
         });
