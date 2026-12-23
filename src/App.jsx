@@ -218,7 +218,7 @@ function PrintDocument({ mode, chapter, question, answers, book }) {
       </section>}
       {mode === "book" && <section className="print-toc"><h1>Tartalomjegyzék</h1>{chapters.map(c=><p key={c.id}>{c.number}　{c.title}</p>)}</section>}
       {selectedChapters.map(c => {
-        const qs = c.questions.map((q,i)=>({id:`${c.id}-${i+1}`, title:q[0], prompt:q[1], index:i}));
+        const qs = [...c.questions.map((q,i)=>({id:`${c.id}-${i+1}`, title:q[0], prompt:q[1], index:i})), ...Object.entries(answers).filter(([,a])=>a.customQuestion && a.chapterId===c.id).map(([id,a])=>({id,title:a.title,prompt:a.prompt||"Saját kérdés",index:0}))];
         const chosen = mode === "page" ? qs.filter(q=>q.id===question?.id) : qs;
         const filled = chosen.filter(q=>answers[q.id]?.text?.trim());
         return <div key={c.id}>
@@ -242,6 +242,8 @@ function BookApp({ user, profile, book, onLogout }) {
   const [saveState, setSaveState] = useState("saved");
   const [chapterIndex, setChapterIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [customQuestionTitle, setCustomQuestionTitle] = useState("");
+  const [customQuestionPrompt, setCustomQuestionPrompt] = useState("");
   const [mode, setMode] = useState("read");
   const [activeTab, setActiveTab] = useState("book");
   const [bookData, setBookData] = useState(book);
@@ -303,17 +305,35 @@ function BookApp({ user, profile, book, onLogout }) {
   }, [printRequest]);
 
   const chapter = chapters[chapterIndex];
-  const questions = useMemo(() => chapter.questions.map((q,i)=>({
-    id:`${chapter.id}-${i+1}`, title:q[0], prompt:q[1], index:i
-  })), [chapter]);
+  const questions = useMemo(() => {
+    const standard = chapter.questions.map((q,i)=>({ id:`${chapter.id}-${i+1}`, title:q[0], prompt:q[1], index:i }));
+    const custom = Object.entries(answers).filter(([,a])=>a.customQuestion && a.chapterId===chapter.id).map(([id,a])=>({id,title:a.title,prompt:a.prompt||"Saját kérdés",index:standard.length}));
+    return [...standard,...custom];
+  }, [chapter, answers]);
   const question = questions[questionIndex];
   const answeredCount = Object.values(answers).filter(a=>a.text?.trim()).length;
-  const progress = Math.round(answeredCount / totalQuestions * 100);
+  const customQuestionCount = Object.values(answers).filter(a=>a.customQuestion).length;
+  const progress = Math.round(answeredCount / (totalQuestions + customQuestionCount) * 100);
   const updateAnswer = (id, patch) => {
     setAnswers(current=>({...current,[id]:{...(current[id]||{}),...patch}}));
     setPending(current=>({...current,[id]:{...(answers[id]||{}),...(current[id]||{}),...patch}}));
   };
   const selectChapter = index => { setChapterIndex(index); setQuestionIndex(0); setActiveTab("book"); setSidebarOpen(false); };
+  const addCustomQuestion = async event => {
+    event.preventDefault();
+    const title=customQuestionTitle.trim();
+    if (!title) return;
+    const id=`sajat-${crypto.randomUUID()}`;
+    const item={customQuestion:true,chapterId:chapter.id,title,prompt:customQuestionPrompt.trim(),text:"",createdAt:new Date().toISOString()};
+    try {
+      await setDoc(doc(db,"books",book.id,"answers",id),item);
+      setAnswers(current=>({...current,[id]:item}));
+      setQuestionIndex(questions.length);
+      setMode("write");
+      setCustomQuestionTitle(""); setCustomQuestionPrompt("");
+      setMessage("A saját kérdésed hozzáadva. Már írhatod is a válaszodat.");
+    } catch(err) { setMessage("Nem sikerült hozzáadni a kérdést: "+err.message); }
+  };
   const moveQuestion = direction => {
     if (questionIndex + direction >= questions.length) {
       if (chapterIndex < chapters.length-1) { setChapterIndex(chapterIndex+1); setQuestionIndex(0); }
@@ -422,7 +442,7 @@ function BookApp({ user, profile, book, onLogout }) {
             <div className="reader-body">
               <div className="reader-page">
                 <div className="page-topline"><span>AZ ÉN TÖRTÉNETEM</span><span>{chapter.number} / 14</span></div>
-                <div className="question-count">KÉRDÉS {String(questionIndex+1).padStart(2,"0")} / {String(questions.length).padStart(2,"0")}</div>
+                <div className="question-count">KÉRDÉS {String(questionIndex+1).padStart(2,"0")} / {String(questions.length).padStart(2,"0")}{answers[question.id]?.customQuestion ? " · SAJÁT KÉRDÉS" : ""}</div>
                 <h2>{question.title}</h2>
                 <p className="question-prompt">{question.prompt}</p>
                 {mode==="write" ? <textarea className="answer-editor" value={answers[question.id]?.text||""} onChange={e=>updateAnswer(question.id,{text:e.target.value})} placeholder="Kezdd el a történetedet… Nem kell sietned."/> :
@@ -432,6 +452,12 @@ function BookApp({ user, profile, book, onLogout }) {
                 <div className="page-bottom"><span>{bookData.authorName || profile.displayName}</span><span>{chapter.number} · {questionIndex+1}</span></div>
               </div>
             </div>
+            <form className="custom-question-form" onSubmit={addCustomQuestion}>
+              <div><strong>Saját kérdés hozzáadása</strong><small>Van még valami, amire kíváncsi vagy, vagy amit szeretnél megőrizni? Írd hozzá ehhez a fejezethez.</small></div>
+              <input value={customQuestionTitle} onChange={e=>setCustomQuestionTitle(e.target.value)} placeholder="A kérdésed címe…" maxLength={180} required />
+              <input value={customQuestionPrompt} onChange={e=>setCustomQuestionPrompt(e.target.value)} placeholder="Kiegészítő gondolat (nem kötelező)" maxLength={300} />
+              <button className="button button-outline" type="submit"><Plus size={16}/> Kérdés hozzáadása és megválaszolása</button>
+            </form>
             <div className="reader-navigation">
               <button className="button button-outline" onClick={()=>moveQuestion(-1)} disabled={chapterIndex===0&&questionIndex===0}><ChevronLeft size={17}/> Előző</button>
               <div className="page-dots">{questions.map((q,i)=><button key={q.id} aria-label={`Kérdés ${i+1}`} className={i===questionIndex?"current":answers[q.id]?.text?.trim()?"answered":""} onClick={()=>setQuestionIndex(i)}/>)}</div>
