@@ -1,0 +1,41 @@
+name: Build and deploy Csaladkonyv
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csaladkonyv-firebase-hosting
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build and deploy Firebase Hosting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Vite production site
+        run: npm run build
+
+      - name: Deploy Hosting only
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CSALADKONYV }}
+          projectId: csaladkonyv
+          channelId: live
