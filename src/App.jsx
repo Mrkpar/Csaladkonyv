@@ -236,7 +236,7 @@ function PrintDocument({ mode, chapter, question, answers, book }) {
             <h2>{q.title}</h2><p className="print-prompt">{q.prompt}</p>
             <div className="print-answer">{answers[q.id].text}</div>
             <div className="answer-dates">
-              <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[q.id].answerCreatedAt || answers[q.id].createdAt)}</span>
+              <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[q.id].answerCreatedAt)}</span>
               <span><strong>Utoljára editálva:</strong> {formatAnswerDate(answers[q.id].answerUpdatedAt || answers[q.id].updatedAt)}</span>
             </div>
             {(answers[q.id].photos || []).map((photo,i)=><img className="print-photo" src={photo.url} alt={photo.caption || "Emlékfotó"} key={i}/>)}
@@ -470,7 +470,7 @@ function BookApp({ user, profile, book, onLogout }) {
                   <div className="answer-reading">{answers[question.id]?.text || <span className="empty-answer">A történeted itt kezdődik…</span>}</div>}
                 {(answers[question.id]?.photos||[]).length>0 && <div className="answer-photos">{answers[question.id].photos.map((photo,i)=><figure key={i}><img src={photo.url} alt={photo.caption||"Emlékfotó"}/><button onClick={()=>removePhoto(question.id,i)} title="Kép eltávolítása"><X size={14}/></button></figure>)}</div>}
                 {(answers[question.id]?.text?.trim() || answers[question.id]?.photos?.length>0) && <div className="answer-dates">
-                  <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[question.id]?.answerCreatedAt || answers[question.id]?.createdAt)}</span>
+                  <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[question.id]?.answerCreatedAt)}</span>
                   <span><strong>Utoljára editálva:</strong> {formatAnswerDate(answers[question.id]?.answerUpdatedAt || answers[question.id]?.updatedAt)}</span>
                 </div>}
                 {mode==="write" && <div className="editor-tools"><label className="upload-link"><ImagePlus size={16}/> Fénykép hozzáadása<input type="file" accept="image/*" hidden onChange={e=>uploadPhoto(question.id,e.target.files?.[0])}/></label><span className={`save-indicator ${saveState}`}>{saveState==="saving"?"Mentés…":saveState==="error"?"Mentési hiba":<><Check size={13}/> Mentve</>}</span></div>}
