@@ -209,6 +209,15 @@ function downloadText(filename, text, type = "application/json") {
   URL.revokeObjectURL(url);
 }
 
+function formatAnswerDate(value) {
+  if (!value) return "Nem ismert";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Nem ismert";
+  return new Intl.DateTimeFormat("hu-HU", {
+    year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(date);
+}
+
 function PrintDocument({ mode, chapter, question, answers, book }) {
   const selectedChapters = mode === "book" ? chapters : [chapter];
   return (
@@ -226,6 +235,10 @@ function PrintDocument({ mode, chapter, question, answers, book }) {
           {filled.map(q=><section className="print-question" key={q.id}>
             <h2>{q.title}</h2><p className="print-prompt">{q.prompt}</p>
             <div className="print-answer">{answers[q.id].text}</div>
+            <div className="answer-dates">
+              <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[q.id].answerCreatedAt || answers[q.id].createdAt)}</span>
+              <span><strong>Utoljára editálva:</strong> {formatAnswerDate(answers[q.id].answerUpdatedAt || answers[q.id].updatedAt)}</span>
+            </div>
             {(answers[q.id].photos || []).map((photo,i)=><img className="print-photo" src={photo.url} alt={photo.caption || "Emlékfotó"} key={i}/>)}
           </section>)}
           {mode === "chapter" && filled.length===0 && <p className="print-empty">Ebben a fejezetben még nincs mentett válasz.</p>}
@@ -315,8 +328,16 @@ function BookApp({ user, profile, book, onLogout }) {
   const customQuestionCount = Object.values(answers).filter(a=>a.customQuestion).length;
   const progress = Math.round(answeredCount / (totalQuestions + customQuestionCount) * 100);
   const updateAnswer = (id, patch) => {
-    setAnswers(current=>({...current,[id]:{...(current[id]||{}),...patch}}));
-    setPending(current=>({...current,[id]:{...(answers[id]||{}),...(current[id]||{}),...patch}}));
+    const now = new Date().toISOString();
+    const current = { ...(answers[id] || {}), ...(pending[id] || {}) };
+    const next = { ...current, ...patch };
+    const hasAnswerContent = Boolean(next.text?.trim() || next.photos?.length);
+    if (hasAnswerContent) {
+      if (!next.answerCreatedAt) next.answerCreatedAt = now;
+      next.answerUpdatedAt = now;
+    }
+    setAnswers(existing => ({ ...existing, [id]: { ...(existing[id] || {}), ...next } }));
+    setPending(existing => ({ ...existing, [id]: next }));
   };
   const selectChapter = index => { setChapterIndex(index); setQuestionIndex(0); setActiveTab("book"); setSidebarOpen(false); };
   const addCustomQuestion = async event => {
@@ -448,6 +469,10 @@ function BookApp({ user, profile, book, onLogout }) {
                 {mode==="write" ? <textarea className="answer-editor" value={answers[question.id]?.text||""} onChange={e=>updateAnswer(question.id,{text:e.target.value})} placeholder="Kezdd el a történetedet… Nem kell sietned."/> :
                   <div className="answer-reading">{answers[question.id]?.text || <span className="empty-answer">A történeted itt kezdődik…</span>}</div>}
                 {(answers[question.id]?.photos||[]).length>0 && <div className="answer-photos">{answers[question.id].photos.map((photo,i)=><figure key={i}><img src={photo.url} alt={photo.caption||"Emlékfotó"}/><button onClick={()=>removePhoto(question.id,i)} title="Kép eltávolítása"><X size={14}/></button></figure>)}</div>}
+                {(answers[question.id]?.text?.trim() || answers[question.id]?.photos?.length>0) && <div className="answer-dates">
+                  <span><strong>Eredeti bejegyzés:</strong> {formatAnswerDate(answers[question.id]?.answerCreatedAt || answers[question.id]?.createdAt)}</span>
+                  <span><strong>Utoljára editálva:</strong> {formatAnswerDate(answers[question.id]?.answerUpdatedAt || answers[question.id]?.updatedAt)}</span>
+                </div>}
                 {mode==="write" && <div className="editor-tools"><label className="upload-link"><ImagePlus size={16}/> Fénykép hozzáadása<input type="file" accept="image/*" hidden onChange={e=>uploadPhoto(question.id,e.target.files?.[0])}/></label><span className={`save-indicator ${saveState}`}>{saveState==="saving"?"Mentés…":saveState==="error"?"Mentési hiba":<><Check size={13}/> Mentve</>}</span></div>}
                 <div className="page-bottom"><span>{bookData.authorName || profile.displayName}</span><span>{chapter.number} · {questionIndex+1}</span></div>
               </div>
