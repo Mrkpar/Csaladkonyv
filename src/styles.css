@@ -37,3 +37,26 @@
 .custom-question-form input:focus{outline:2px solid #a88e60;outline-offset:1px}
 .custom-question-form .button{justify-self:start}
 @media(max-width:600px){.custom-question-form{padding:16px;margin:18px 0}.custom-question-form .button{width:100%;justify-content:center}}
+
+/* Answer creation and last-edited metadata */
+.answer-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line, #e8e1d7);
+  color: var(--muted, #77716a);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.answer-dates strong {
+  color: var(--ink, #51483f);
+  font-weight: 600;
+}
+.print-question .answer-dates {
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  font-size: 0.72rem;
+}
+
